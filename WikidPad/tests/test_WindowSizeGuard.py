@@ -73,7 +73,13 @@ def frame(wx_app):
 
     frame = wx.Frame(None, size=(400, 300))
     frame.Show()
-    _waitFor(lambda: frame.IsShown())
+    # IsShown() is True right after Show(), but the window manager maps and
+    # configures the window asynchronously. A ConfigureNotify sent before that
+    # would be overridden by the one of the window manager.
+    gtk = ctypes.CDLL("libgtk-3.so.0")
+    gtk.gtk_widget_get_mapped.argtypes = [ctypes.c_void_p]
+    _waitFor(lambda: gtk.gtk_widget_get_mapped(int(frame.GetGtkWidget())))
+    _waitForStableSize(frame)
     yield frame
     frame.Destroy()
 
@@ -88,6 +94,23 @@ def _waitFor(condition, timeout=2.0):
             return True
         time.sleep(0.01)
     return False
+
+
+def _waitForStableSize(frame, quietTime=0.3, timeout=2.0):
+    """Wait until the size of the frame didn't change for quietTime seconds."""
+    import wx
+
+    end = time.time() + timeout
+    lastSize = tuple(frame.GetSize())
+    lastChange = time.time()
+    while time.time() < end:
+        wx.GetApp().Yield(True)
+        size = tuple(frame.GetSize())
+        if size != lastSize:
+            lastSize, lastChange = size, time.time()
+        elif time.time() - lastChange >= quietTime:
+            return
+        time.sleep(0.01)
 
 
 def _sendConfigureNotify(x11, xid, width, height):
