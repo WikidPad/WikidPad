@@ -19,6 +19,7 @@ from . import StringOps
 from .StringOps import utf8Enc, utf8Dec, pathEnc, urlFromPathname, \
         urlQuote, pathnameFromUrl, flexibleUrlUnquote
 from .Configuration import MIDDLE_MOUSE_CONFIG_TO_TABMODE
+from .Utilities import between
 
 from . import OsAbstract
 
@@ -637,6 +638,12 @@ class WikiHtmlView(wx.html.HtmlWindow):
         """
         zoom = self.presenter.getConfig().getint("main", "preview_zoom", 0)
         zoom += step
+
+        # Restrict to allowed range.  In the internal configuration the value 0
+        # means the default size.  This should be kept consistent between
+        # different WikiHtmlView implementations, so it is restricted to
+        # range -2...2 like in WikiHtmlView2.
+        zoom = between(-2, zoom, 2)
 
         self.presenter.getConfig().set("main", "preview_zoom", str(zoom))
         self.outOfSync = True
