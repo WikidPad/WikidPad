@@ -64,6 +64,7 @@ setup(
         ],
     
     install_requires = ["wxpython>=4.2", "filetype>=1.2", "six>=1.17"],
+    python_requires = ">=3.14",
     
     include_package_data=False,
     package_data={
