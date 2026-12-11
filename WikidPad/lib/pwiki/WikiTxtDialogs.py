@@ -101,8 +101,8 @@ class IncrementalSearchDialog(wx.Frame):
     def OnMouseAnyInput(self, evt):
 #         if evt.Button(wx.MOUSE_BTN_ANY) and self.closeDelay:
 
-        # Workaround for name clash in wx.MouseEvent.Button:
-        if wx._core_.MouseEvent_Button(evt, wx.MOUSE_BTN_ANY) and self.closeDelay:
+        # wx.MouseEvent.Button() is the public method in wxPython 4.
+        if evt.Button(wx.MOUSE_BTN_ANY) and self.closeDelay:
             # If a mouse button was pressed/released, restart timer
             self.closeTimer.Start(self.closeDelay, True)
 
