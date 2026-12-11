@@ -12,6 +12,7 @@ STARTUP_TIMEOUT_SECONDS = 10
 UNEXPECTED_OUTPUT = (
     "Traceback (most recent call last)",
     "SyntaxWarning:",
+    "Gtk-CRITICAL",
     "Adding duplicate image handler",
     "Adding duplicate animation handler",
     "No accel key found",
