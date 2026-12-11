@@ -128,8 +128,8 @@ class WebkitSearchDialog(wx.Frame):
     def OnMouseAnyInput(self, evt):
 #         if evt.Button(wx.MOUSE_BTN_ANY) and self.closeDelay:
 
-        # Workaround for name clash in wx.MouseEvent.Button:
-        if wx._core_.MouseEvent_Button(evt, wx.MOUSE_BTN_ANY) and self.closeDelay:
+        # wx.MouseEvent.Button() is the public method in wxPython 4.
+        if evt.Button(wx.MOUSE_BTN_ANY) and self.closeDelay:
             # If a mouse button was pressed/released, restart timer
             self.closeTimer.Start(self.closeDelay, True)
 
@@ -1757,7 +1757,7 @@ class ViFunctions(ViHelper):
         adj = self.ctrl.scrolled_window.get_vadjustment()
         y = adj.get_value()
 
-        jump = self.count*adj.get_page_size()/2
+        jump = self.count*adj.get_page_size()//2
 
         if y+jump < adj.get_upper():
             adj.set_value(y+jump)
@@ -1768,7 +1768,7 @@ class ViFunctions(ViHelper):
         adj = self.ctrl.scrolled_window.get_vadjustment()
         y = adj.get_value()
 
-        jump = self.count*adj.get_page_size()/2
+        jump = self.count*adj.get_page_size()//2
 
         if y-jump > adj.get_lower():
             adj.set_value(y-jump)

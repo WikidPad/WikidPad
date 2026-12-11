@@ -1,14 +1,18 @@
 
 
+import importlib
+import importlib.machinery
+import importlib.util
+import os.path
+import sys
+import traceback
+import zipfile
+from functools import reduce
 from zipimport import zipimporter
-import sys, traceback, os.path
 
 import wx
 
 from .StringOps import mbcsEnc
-from functools import reduce
-
-
 
 
 """The PluginManager and PluginAPI classes implement a generic plugin framework.
@@ -314,8 +318,6 @@ class PluginManager:
         """
         self.loadPluginsFixed(excludeFiles)
         self.loadPluginsPackageManaged()
-        
-           
 
     def loadPluginsFixed(self, excludeFiles):
         """load and register plugins with apis. The directories in the list
@@ -327,22 +329,19 @@ class PluginManager:
            Files and directories given in exludeFiles are not loaded at all. Also 
            directories are searched in order for plugins. Therefore plugins
            appearing in earlier directories are not loaded from later ones."""
-        import imp
         exclusions = excludeFiles[:]
-        
+
         for dirNum, directory in enumerate(self.directories):
-            sys.path.append(os.path.dirname(directory))
-            if not os.access(mbcsEnc(directory, "replace")[0], os.F_OK):
+            if not os.path.exists(directory):
                 continue
             files = os.listdir(directory)
 
             if dirNum == self.systemDirIdx:
                 packageName = "wikidpadSystemPlugins"
             else:
-                packageName = "cruelimportExtensionsPackage%i_%i" % \
-                        (id(self), dirNum)
+                packageName = f"cruelimportExtensionsPackage{id(self)}_{dirNum}"
 
-            package = imp.new_module(packageName)
+            package = importlib.util.module_from_spec(importlib.machinery.ModuleSpec(packageName, None))
             package.__path__ = [directory]
             sys.modules[packageName] = package
 
@@ -350,41 +349,50 @@ class PluginManager:
                 try:
                     module = None
                     fullname = os.path.join(directory, name)
-                    ( moduleName, ext ) = os.path.splitext(name)
+                    moduleName, ext = os.path.splitext(name)
+
                     if name in exclusions:
                         continue
+
                     if os.path.isfile(fullname):
                         if ext == '.py':
-                            with open(fullname, "rb") as f:
-                                module = imp.load_module(packageName + "." + moduleName, f,
-                                        fullname, (".py", "r", imp.PY_SOURCE))
+                            spec = importlib.util.spec_from_file_location(packageName + "." + moduleName, fullname)
+                            if spec is not None:
+                                module = importlib.util.module_from_spec(spec)
+                                sys.modules[packageName + "." + moduleName] = module
+                                spec.loader.exec_module(module)
                         elif ext == '.zip':
-                            module = imp.new_module(
-                                    packageName + "." + moduleName)
-                            module.__path__ = [fullname]
-                            module.__zippath__ = fullname
-                            sys.modules[packageName + "." + moduleName] = module
-                            zi = zipimporter(fullname)
-                            co = zi.get_code("__init__")
-                            exec(co, module.__dict__)
+                            if zipfile.is_zipfile(fullname):
+                                zi = zipimporter(fullname)
+                                # ZIP plugins are packages whose __init__.py
+                                # may import sibling modules.
+                                spec = importlib.machinery.ModuleSpec(
+                                    packageName + "." + moduleName, zi,
+                                    is_package=True)
+                                module = importlib.util.module_from_spec(
+                                    spec)
+                                module.__path__ = [fullname]
+                                # This is part of the documented ZIP-plugin API.
+                                module.__zippath__ = fullname
+                                sys.modules[packageName + "." + moduleName] = module
+                                co = zi.get_code("__init__")
+                                exec(co, module.__dict__)
 
                     if module:
                         setattr(package, moduleName, module)
                         if hasattr(module, "WIKIDPAD_PLUGIN"):
                             self.registerPlugin(module)
-                except:
+                except Exception:
                     traceback.print_exc()
-            del sys.path[-1]
-            
+
     def loadPluginsPackageManaged(self):
-        import pkg_resources
-        
-        for entry_point in pkg_resources.iter_entry_points('WikidPad.plugins'):
+        from importlib.metadata import entry_points
+
+        for entry_point in entry_points(group='WikidPad.plugins'):
             module = entry_point.load()
             if hasattr(module, "WIKIDPAD_PLUGIN"):
                 self.registerPlugin(module)
 
-          
     def importDirectory(self, name, add_to_sys_modules = False): 
         name = mbcsEnc(name, "replace")[0]
         try:
@@ -631,7 +639,6 @@ class InsertionPluginManager:
                 traceback.print_exc()
             
         self.startedHandlers.clear()
-
 
 
 def getExporterClasses(mainControl):

@@ -13,7 +13,7 @@ import difflib, codecs, os.path, random, base64, locale, hashlib, tempfile, \
         math, time
 
 # import urllib_red as urllib
-import urllib.request, urllib.parse, urllib.error, urllib.parse, cgi
+import urllib.request, urllib.parse, urllib.error, urllib.parse
 
 from codecs import BOM_UTF8, BOM_UTF16_BE, BOM_UTF16_LE
 
@@ -126,22 +126,17 @@ def mbcsDec(input, errors="strict"):
 
 
 
-if os.path.supports_unicode_filenames:
-    def dummy(s):
-        return s
+# Python 3 accepts str paths on all platforms (undecodable bytes in file names
+# are mapped via surrogateescape), so paths are kept as str. Encoding them to
+# bytes (as was necessary with Python 2 on Linux) leads to errors like
+# "Can't mix strings and bytes in path components" when the result is
+# combined with other paths.
+def pathEnc(s):
+    if isinstance(s, BYTETYPES):
+        return os.fsdecode(bytes(s))
+    return s
 
-    pathEnc = dummy
-    pathDec = dummy
-else:
-    def pathEnc(s):
-        if s is None:
-            return None
-        return mbcsEnc(s, "replace")[0]
-
-    def pathDec(s):
-        if s is None:
-            return None
-        return mbcsDec(s, "replace")[0]
+pathDec = pathEnc
 
 
 if isWindows():
@@ -1745,7 +1740,7 @@ def wikiUrlToPathWordAndAnchor(url):
     linkHt = "http:" + url[5:]
     parsed = urllib.parse.urlparse(linkHt)
     # Parse query string into dictionary
-    queryDict = cgi.parse_qs(parsed[4])
+    queryDict = urllib.parse.parse_qs(parsed[4])
     # Retrieve wikiword to open if existing
     # queryDict values are lists of values therefore this expression
     wikiWordToOpen = flexibleUrlUnquote(queryDict.get("page", (None,))[0])

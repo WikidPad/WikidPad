@@ -630,6 +630,11 @@ def getAccelPairFromKeyDown(evt):
 
 
 def getAccelPairFromString(s):
+    # wx logs a warning when asked to parse a menu label without a shortcut.
+    # Empty key bindings are valid and mean that no accelerator is configured.
+    if not s or not s.rsplit("\t", 1)[-1].strip():
+        return (None, None)
+
     ae = wx.AcceleratorEntry()
     if not ae.FromString(s):
         return (None, None)
@@ -639,7 +644,7 @@ def getAccelPairFromString(s):
 
 def setHotKeyByString(win, hotKeyId, keyString):
     # Search for Windows key
-    winMatch = re.search("(?<![^\+\-])win[\+\-]", keyString, re.IGNORECASE)
+    winMatch = re.search(r"(?<![^+\-])win[+\-]", keyString, re.IGNORECASE)
     winKey = False
     if winMatch:
         winKey = True
@@ -648,8 +653,6 @@ def setHotKeyByString(win, hotKeyId, keyString):
 
     accFlags, vkCode = getAccelPairFromString("\t" + keyString)
 
-#     win.RegisterHotKey(hotKeyId, 0, 0)
-    win.UnregisterHotKey(hotKeyId)
     if accFlags is not None:
         modFlags = 0
         if accFlags & wx.ACCEL_SHIFT:
@@ -802,6 +805,8 @@ def appendItemToMenuByDescComponents(menu, namePath, idStr, longHelp="",
         menuID = getattr(GUI_ID, idStr, -1)
         if menuID == -1:
             return None
+        if (isinstance(menuID, wxSourceId)):
+            menuID = menuID.GetId()
         longHelp = _unescapeWithRe(longHelp)
 
         return menu.Append(menuID, _(title), _(longHelp), kind)

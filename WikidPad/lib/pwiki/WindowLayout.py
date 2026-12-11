@@ -298,6 +298,19 @@ class SmartSashLayoutWindow(wx.adv.SashLayoutWindow):
         else:
             cwidth, cheight = parent.GetClientSize()
 
+        # A sash window is a container with a draggable edge ("sash") used to
+        # resize adjacent panes (WikidPad's tree, log and preview panes).
+        # wxSashWindow::SizeWindows() subtracts the sash border from the sash
+        # window's client size.  The default border size is 3 px, so a collapsed
+        # sash positioned at 1 px (or 0 px) passes 1 - 3 = -2 to its child
+        # panel.  GTK rejects size requests below -1.  Keep collapsed sash
+        # windows at the default border size (3 px) so their child gets 0 px:
+        # a 1 px child (border + 1) still allocates its controls and receives
+        # mouse events, causing GtkEntry allocation warnings and Vi input
+        # errors.  Only 0 px keeps collapsed pane content invisible while
+        # keeping the sash strip visible and draggable.
+        pos = max(pos, self.GetDefaultBorderSize())
+
         if self.GetOrientation() == wx.adv.LAYOUT_VERTICAL:
             if cwidth > 10:
                 pos = min(pos, cwidth - 5)
