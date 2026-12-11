@@ -63,15 +63,19 @@ class DatedWikiWordFilterBase(metaclass=abc.ABCMeta):
         return dayWordCounts
 
 
-        # The "float" fixes a problem with database engines
+        # The old float() coercion was a wxPython-2.8-era workaround for
+        # database engines returning timestamps as different numeric types.
+        # wxPython 4 requires an integer time_t; truncating fractional seconds
+        # is safe here because only whole calendar days are used and
+        # ResetTime() discards the time-of-day.
     def _getDayFromTimeT(self, timeT):
-        day = wx.DateTime.FromTimeT(float(timeT))
+        day = wx.DateTime.FromTimeT(int(timeT))
         day.ResetTime()
         
         return day
         
     def _getNextDayFromTimeT(self, timeT):
-        day = wx.DateTime.FromTimeT(float(timeT))
+        day = wx.DateTime.FromTimeT(int(timeT))
         day.ResetTime()
         day += wx.TimeSpan.Day()
 
